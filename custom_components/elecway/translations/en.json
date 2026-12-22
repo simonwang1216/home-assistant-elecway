@@ -3,8 +3,14 @@
     "abort": {
       "ct_identity_missing": "This CT uses a shared MAC address. Connect on the same network for serial number discovery or use firmware that reports the serial number.",
       "already_configured": "Device is already configured",
-      "not_supported": "This is not a supported Elecway storage device, CT meter or plug.",
-      "cannot_connect": "Unable to verify the discovered device over HTTP."
+      "not_supported": "Unsupported Elecway device or service.",
+      "cannot_connect": "Unable to verify the discovered device over HTTP.",
+      "mi_invalid": "Invalid MicroInv v1 response. Check firmware, channel count and sample age.",
+      "mi_address": "Enter a valid IPv4 address and HTTP port.",
+      "mi_denied": "Access denied. Check that the firmware permits the source IPv4 address used by Home Assistant.",
+      "mi_not_ready": "No fresh sample available. Wait for the inverter or firmware update and retry.",
+      "mi_identity": "Device identity or channel count changed. Check the address and serial number.",
+      "mi_rebound": "Updated the microinverter address. The existing device and its history were retained."
     },
     "error": {
       "cannot_connect": "Failed to connect",
@@ -13,7 +19,12 @@
       "invalid_subnet": "Invalid IPv4 subnet. Use CIDR notation such as 10.100.200.0/23 or a single IP address.",
       "no_devices_found": "No unconfigured Elecway CT meters were found in that subnet.",
       "invalid_serial": "Enter the unique serial from the plug label or EwayPlug mDNS name.",
-      "no_plugs_found": "No unconfigured Elecway plugs were found in that subnet."
+      "no_plugs_found": "No unconfigured Elecway plugs were found in that subnet.",
+      "mi_invalid": "Invalid MicroInv v1 response. Check firmware, channel count and sample age.",
+      "mi_address": "Enter a valid IPv4 address and HTTP port.",
+      "mi_denied": "Access denied. Check that the firmware permits the source IPv4 address used by Home Assistant.",
+      "mi_not_ready": "No fresh sample available. Wait for the inverter or firmware update and retry.",
+      "mi_identity": "Device identity or channel count changed. Check the address and serial number."
     },
     "flow_title": "Elecway {serial_number}",
     "step": {
@@ -25,9 +36,9 @@
           "device": "Device"
         },
         "data_description": {
-          "device": "The storage device, CT meter or plug to add to Home Assistant."
+          "device": "The device to add to Home Assistant."
         },
-        "description": "Select a discovered Elecway storage device, CT meter or plug. You can also add a device manually."
+        "description": "Select a discovered Elecway storage device, CT meter, plug or microinverter. You can also add a device manually."
       },
       "ct": {
         "title": "Connect an Elecway CT meter",
@@ -80,6 +91,18 @@
         "data": {
           "device": "Plug"
         }
+      },
+      "mi": {
+        "title": "Connect an Elecway microinverter",
+        "description": "Read-only HTTP for an isolated test network. Enter the device address. For a changed IP, use the new address to reconnect the same inverter.",
+        "data": {
+          "host": "IPv4 address",
+          "port": "HTTP port"
+        }
+      },
+      "mi_confirm": {
+        "title": "Elecway microinverter",
+        "description": "Connect to {model} ({channels} channels, SN {serial}) at {host} in read-only mode? This updates the address of an existing device."
       }
     }
   },
@@ -114,6 +137,45 @@
       },
       "pv_total_generation": {
         "name": "PV total generation"
+      },
+      "mi_grid_v": {
+        "name": "Grid voltage"
+      },
+      "mi_grid_hz": {
+        "name": "Grid frequency"
+      },
+      "mi_power_w": {
+        "name": "Total output power"
+      },
+      "mi_energy_kwh": {
+        "name": "Total generation"
+      },
+      "mi_ch_out_w": {
+        "name": "Channel {channel} output power"
+      },
+      "mi_ch_dc_v": {
+        "name": "Channel {channel} DC voltage"
+      },
+      "mi_ch_dc_a": {
+        "name": "Channel {channel} DC current"
+      },
+      "mi_ch_temp_c": {
+        "name": "Channel {channel} temperature"
+      },
+      "mi_ch_energy_kwh": {
+        "name": "Channel {channel} cumulative energy"
+      },
+      "mi_ch_day_kwh": {
+        "name": "Channel {channel} device daily energy"
+      },
+      "mi_ch_status_raw": {
+        "name": "Channel {channel} status code"
+      },
+      "mi_ch_error_raw": {
+        "name": "Channel {channel} error code"
+      },
+      "mi_ch_warning_raw": {
+        "name": "Channel {channel} warning code"
       }
     }
   }

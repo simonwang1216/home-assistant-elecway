@@ -11,7 +11,7 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.typing import ConfigType
 from homeassistant.setup import async_when_setup
 
-from .const import CONF_DEVICE_TYPE, DEVICE_TYPE_CT, DEVICE_TYPE_PLUG
+from .const import CONF_DEVICE_TYPE, DEVICE_TYPE_CT, DEVICE_TYPE_MI, DEVICE_TYPE_PLUG
 from .coordinator import ElecwayConfigEntry, ElecwayCoordinator
 from .ct_api import ElecwayCtClient
 from .ct_coordinator import ElecwayCtCoordinator
@@ -46,7 +46,16 @@ async def _async_register_dashboard(hass: HomeAssistant, _: str) -> None:
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
-    """Set up a storage device or CT meter entry."""
+    """Use a dedicated coordinator and platform list per device type."""
+    if entry.data.get(CONF_DEVICE_TYPE) == DEVICE_TYPE_MI:
+        from .mi_coordinator import MiCoordinator
+
+        coordinator = MiCoordinator(hass, entry)
+        await coordinator.async_config_entry_first_refresh()
+        entry.runtime_data = coordinator
+        await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+        return
+
     if entry.data.get(CONF_DEVICE_TYPE) == DEVICE_TYPE_PLUG:
         from .plug_api import ElecwayPlugClient
         from .plug_coordinator import ElecwayPlugCoordinator
@@ -94,3 +103,11 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     await hass.config_entries.async_unload_platforms_or_raise(
         entry, PLUG_PLATFORMS if entry.data.get(CONF_DEVICE_TYPE) == DEVICE_TYPE_PLUG else PLATFORMS
     )
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Remove the persisted channel counters only on explicit removal."""
+    if entry.data.get(CONF_DEVICE_TYPE) == DEVICE_TYPE_MI:
+        from .mi_coordinator import energy_store
+
+        await energy_store(hass, entry).async_remove()

@@ -2,6 +2,8 @@
 
 Monitor [Elecway](https://www.elecway.com) devices over your local network. The integration supports Elecway energy storage systems (local WebSocket telemetry) and Elecway CT meters (local HTTP JSON-RPC). It also supports the BL0942 Elecway plug firmware over local GET RPC. Setup works without an Elecway cloud account.
 
+The HomeAssistant branch adds experimental read-only ESP32 MicroInv v1 support for isolated test networks. See the [microinverter setup and rollback guide (中文)](docs/microinverter-zh.md).
+
 ## Requirements
 
 - Home Assistant 2026.11.0 or later.

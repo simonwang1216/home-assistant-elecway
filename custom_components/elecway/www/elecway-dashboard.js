@@ -227,6 +227,7 @@ function deviceIdentifier(device) {
 
 function deviceKind(device) {
   const id = deviceIdentifier(device);
+  if (/^mi_[0-9a-f]{12}$/i.test(id)) return "mi";
   if (id.startsWith("ct_")) return "ct";
   if (id.startsWith("plug_")) return "plug";
   return "storage";
@@ -391,6 +392,57 @@ function buildCtView(device, deviceEntities, text) {
   };
 }
 
+function buildMicroInverterView(device, deviceEntities, text) {
+  const prefix = deviceIdentifier(device) + "_";
+  const sensors = new Map(deviceEntities
+    .filter(e => e.entity_id.startsWith("sensor.") && e.unique_id?.startsWith(prefix))
+    .map(e => [e.unique_id.slice(prefix.length), e.entity_id]));
+  const title = device.name_by_user || device.name || device.serial_number || "Elecway MI";
+  const summary = [
+    ["power_w", "整机功率", "Output power", "mdi:solar-power", "solar"],
+    ["energy_kwh", "累计发电量", "Total generation", "mdi:counter", "output"],
+    ["grid_v", "电网电压", "Grid voltage", "mdi:sine-wave", "solar"],
+    ["grid_hz", "电网频率", "Grid frequency", "mdi:waveform", "output"],
+  ].map(([key, cn, en, icon, tone]) => ({
+    entity: sensors.get(key), name: text(cn, en), icon, tone,
+  })).filter(item => item.entity);
+  const cards = [];
+  if (summary.length) cards.push({
+    type: "custom:elecway-live-power", title: text("微逆实时数据", "Microinverter"),
+    entities: summary,
+  });
+
+  const history = [];
+  const channels = [];
+  if (sensors.has("power_w")) {
+    history.push({ entity: sensors.get("power_w"), name: text("整机功率", "Output power") });
+  }
+  for (let i = 1; i <= 4; i++) {
+    const name = text(`第 ${i} 路`, `Channel ${i}`);
+    const channel = key => sensors.get(`ch${i}_${key}`);
+    const entities = [
+      ["out_w", "输出功率", "Output power"], ["dc_v", "直流电压", "DC voltage"],
+      ["dc_a", "直流电流", "DC current"], ["temp_c", "温度", "Temperature"],
+      ["energy_kwh", "累计电量", "Cumulative energy"], ["day_kwh", "设备日发电量", "Device daily energy"],
+      ["status_raw", "状态码", "Status code"], ["error_raw", "故障码", "Error code"],
+      ["warning_raw", "告警码", "Warning code"],
+    ].map(([key, cn, en]) => ({ entity: channel(key), name: text(cn, en) }))
+      .filter(item => item.entity);
+    if (entities.length) channels.push({
+      type: "grid", cards: [{ type: "entities", title: name, show_header_toggle: false, entities }],
+    });
+    if (channel("out_w")) history.push({ entity: channel("out_w"), name });
+  }
+  if (history.length) cards.push({
+    type: "custom:elecway-power-history", title: text("功率曲线", "Power history"),
+    period: text("近 1 小时", "Last hour"), hours_to_show: 1, entities: history,
+    unavailable: text("无法加载功率曲线", "Power history unavailable"),
+  });
+  if (!cards.length && !channels.length) return null;
+  const sections = cards.length ? [{ type: "grid", cards }, ...channels] : channels;
+  return { title, path: device.id, icon: "mdi:solar-power", type: "sections", max_columns: 2, sections };
+}
+
 function buildPlugView(device, deviceEntities, text) {
   const identifier = deviceIdentifier(device);
   const bySuffix = (prefix, suffix) =>
@@ -477,6 +529,7 @@ class ElecwayDashboardStrategy extends HTMLElement {
       .map((device) => {
         const devEntities = entitiesByDevice.get(device.id);
         const kind = deviceKind(device);
+        if (kind === "mi") return buildMicroInverterView(device, devEntities, text);
         if (kind === "ct") return buildCtView(device, devEntities, text);
         if (kind === "plug") return buildPlugView(device, devEntities, text);
         return buildStorageView(device, devEntities, text);

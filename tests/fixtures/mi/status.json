@@ -1,0 +1,10 @@
+{
+  "api": 1, "mac": "020000000001", "sn": "000000001",
+  "seq": 312, "sample_age_ms": 230, "grid_v": 230.1, "grid_hz": 50.0,
+  "channels": [
+    {"id": 1, "out_w": 220.0, "dc_v": 36.2, "dc_a": null, "temp_c": 41.2,
+     "energy_wh": 60120, "day_wh": 820, "status_raw": 27, "error_raw": 0, "warning_raw": 0},
+    {"id": 2, "out_w": 300.0, "dc_v": 37.1, "dc_a": null, "temp_c": 42.5,
+     "energy_wh": 68300, "day_wh": 910, "status_raw": 27, "error_raw": 0, "warning_raw": 0}
+  ]
+}

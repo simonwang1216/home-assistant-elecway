@@ -61,3 +61,28 @@ for (const disabled of [false, true]) {
     assert.deepEqual(stats.groups.map(group => [group.name, ...group.values]), expected);
   });
 }
+
+for (const totals of [false, true]) {
+  test(`microinverter registry mapping, totals = ${totals}`, async () => {
+    const id = "mi_020000000001";
+    const devices = [id, "storage"].map(id => ({ id, identifiers: [["elecway", id]] }));
+    const fields = ["ch2_out_w", "ch2_error_raw", "grid_v", "ch1_temp_c", "ch1_out_w"];
+    if (totals) fields.push("energy_kwh", "power_w");
+    const entities = fields.map((field, i) => ({
+      platform: "elecway", device_id: id, unique_id: `${id}_${field}`,
+      entity_id: `sensor.renamed_${i}`, hidden_by: i === 3 ? "user" : null,
+      disabled_by: i === 4 ? "user" : null,
+    }));
+    entities.push({platform:"elecway", device_id:"storage", unique_id:"storage_battery_soc",
+      translation_key:"battery_soc", entity_id:"sensor.battery"});
+    const { views } = await strategy.generate({}, {
+      callWS: ({ type }) => type === "config/device_registry/list" ? devices : entities,
+    });
+    assert.deepEqual(views.map(view => view.path), [id, "storage"]);
+    const view = JSON.stringify(views[0]);
+    for (const i of [0, 1, 2]) assert.ok(view.includes(`sensor.renamed_${i}`));
+    for (const i of [3, 4]) assert.ok(!view.includes(`sensor.renamed_${i}`));
+    for (const i of [5, 6]) assert.equal(view.includes(`sensor.renamed_${i}`), totals);
+    assert.doesNotMatch(view, /battery|switch\./);
+  });
+}
