@@ -126,6 +126,32 @@ async def test_readonly(hass, mi, reading, entity_registry, device_registry):
     assert await hass.config_entries.async_unload(entry.entry_id)
 
 
+async def test_dc_current_upgrade_in_place(hass, mi, reading):
+    """A firmware update supplies amperes without changing either entity ID."""
+    mi["info"].update(power_scope="unknown", energy_scope="unknown")
+    entry = await setup(hass, mi)
+    keys = ("ch1_dc_a", "ch2_dc_a")
+    ids = [reading(key).entity_id for key in keys]
+    assert all(reading(key).state == STATE_UNKNOWN for key in keys)
+    for channel, amps in zip(mi["status"]["channels"], (0.0, 9.37), strict=True):
+        channel["dc_a"] = amps
+    mi["status"]["channels"].reverse()
+    mi["status"]["seq"] = 1
+    await entry.runtime_data.async_refresh()
+    for key, entity_id, amps in zip(keys, ids, (0.0, 9.37), strict=True):
+        sensor = reading(key)
+        assert sensor.entity_id == entity_id
+        assert float(sensor.state) == amps
+        assert sensor.attributes["unit_of_measurement"] == "A"
+        assert sensor.attributes["state_class"] == "measurement"
+        assert sensor.attributes["device_class"] == "current"
+    mi["status"]["channels"][0]["dc_a"] = None
+    await entry.runtime_data.async_refresh()
+    assert reading("ch2_dc_a").state == STATE_UNKNOWN
+    assert float(reading("ch1_dc_a").state) == 0
+    await hass.config_entries.async_unload(entry.entry_id)
+
+
 @pytest.mark.parametrize(("power", "energy"), [(False, False), (False, True), (True, False)])
 async def test_scope(hass, mi, reading, power, energy):
     if not power:

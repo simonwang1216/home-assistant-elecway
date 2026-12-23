@@ -11,6 +11,36 @@ global.customElements = {
 require("../custom_components/elecway/www/elecway-dashboard.js");
 const strategy = components.get("ll-strategy-dashboard-elecway");
 
+test("Elecway icon set contains five distinct 24px SVG paths", async () => {
+  const icons = window.customIcons.elecway;
+  const names = (await icons.getIconList()).map(item => item.name).sort();
+  assert.deepEqual(names, ["ct", "microinverter", "plug", "solar", "storage"]);
+  const paths = new Set();
+  for (const name of names) {
+    const { path, viewBox } = await icons.getIcon(name);
+    assert.equal(viewBox, "0 0 24 24");
+    assert.match(path, /^[Mm]/);
+    paths.add(path);
+  }
+  assert.equal(paths.size, names.length);
+});
+
+test("storage distinguishes PV and battery metrics", async () => {
+  const devices = [{ id: "storage", identifiers: [["elecway", "storage"]] }];
+  const entities = ["pv_power", "battery_power", "pv_daily_generation"].map(key => ({
+    platform: "elecway", device_id: "storage", translation_key: key,
+    entity_id: `sensor.${key}`, unique_id: `storage_${key}`,
+  }));
+  const { views } = await strategy.generate({}, {
+    callWS: ({ type }) => type === "config/device_registry/list" ? devices : entities,
+  });
+  const cards = views[0].sections.flatMap(section => section.cards);
+  const live = cards.find(card => card.type === "custom:elecway-live-power");
+  assert.deepEqual(live.entities.map(item => item.icon), ["elecway:solar", "elecway:storage"]);
+  const energy = cards.find(card => card.type === "custom:elecway-energy");
+  assert.equal(energy.groups[0].icon, "elecway:solar");
+});
+
 for (const { fields, live, history, energy } of [
   {
     fields: ["em1:0_act_power", "temperature:0_tc", "em1data:0_total_act_energy"],
@@ -32,6 +62,7 @@ for (const { fields, live, history, energy } of [
       callWS: ({ type }) => type === "config/device_registry/list" ? devices : entities,
     });
     assert.deepEqual(views.map(view => view.path), ["ct_meter", "plug_outlet", "storage"]);
+    assert.deepEqual(views.map(view => view.icon), ["elecway:ct", "elecway:plug", "elecway:storage"]);
     const cards = views[0].sections.flatMap(section => section.cards);
     const readings = type => cards.filter(card => card.type === type)
       .flatMap(card => card.entities.map(item => item.entity));
@@ -79,7 +110,9 @@ for (const totals of [false, true]) {
       callWS: ({ type }) => type === "config/device_registry/list" ? devices : entities,
     });
     assert.deepEqual(views.map(view => view.path), [id, "storage"]);
+    assert.equal(views[0].icon, "elecway:microinverter");
     const view = JSON.stringify(views[0]);
+    assert.equal(view.includes("elecway:solar"), totals);
     for (const i of [0, 1, 2]) assert.ok(view.includes(`sensor.renamed_${i}`));
     for (const i of [3, 4]) assert.ok(!view.includes(`sensor.renamed_${i}`));
     for (const i of [5, 6]) assert.equal(view.includes(`sensor.renamed_${i}`), totals);
