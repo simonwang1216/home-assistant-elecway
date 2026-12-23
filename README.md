@@ -13,8 +13,10 @@ Monitor [Elecway](https://www.elecway.com) devices over your local network. The 
 <!-- ha-marketplace:exclude-start -->
 ## Install
 
-1. In Home Assistant, go to **Settings → Marketplace → Add from link**.
-2. Enter `Elecway001/home-assistant-elecway`, connect GitHub if prompted, and install **Elecway**.
+1. In Home Assistant, go to **Settings → Marketplace**. On your first visit, review and accept the notice.
+2. Open **Browse**, search for **Elecway**, and select the result labeled **Integration**.
+3. On the Elecway page, select **Install**. Confirm the dialog shows version **1.0.4 or later**, then select **Install** again.
+4. Restart Home Assistant after installation, then refresh your browser once it is back online.
 <!-- ha-marketplace:exclude-end -->
 
 ## Configure
