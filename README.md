@@ -2,12 +2,15 @@
 
 Monitor [Elecway](https://www.elecway.com) devices over your local network. The integration supports Elecway energy storage systems (local WebSocket telemetry) and Elecway CT meters (local HTTP JSON-RPC). It also supports the BL0942 Elecway plug firmware over local GET RPC. Setup works without an Elecway cloud account.
 
+Elecway 1.0.5 adds read-only monitoring for ESP32 microinverters running MicroInv v1. Use the unencrypted HTTP interface only on an isolated test network. See the [microinverter setup and rollback guide (中文)](docs/microinverter-zh.md).
+
 ## Requirements
 
 - Home Assistant 2026.11.0 or later.
 - Energy storage: an Elecway S2, S3, S-A, S-B, L-A, or L-B with network module firmware 1.0 or later, local WebSocket telemetry, and mDNS discovery.
 - Three-phase CT meter: an ELECWAY-3CT150 (or compatible ELECWAY-3CT series) meter exposing HTTP JSON-RPC at `http://<ip>/rpc`.
 - Single-channel CT meter: the C3 CT product reporting `ELECWAY-CT*`, or older firmware reporting `SPSW-*`, with GET `EM1.GetStatus?id=0` and `EM1Data.GetStatus?id=0` interfaces. SPSW models are accepted only when both metering interfaces return valid data.
+- Microinverter: enable `MI_HA_LOCAL` on compatible firmware and allow the IPv4 address that Home Assistant uses to reach the device.
 - The device and Home Assistant must be able to reach each other on the local network. Storage mDNS discovery requires both devices on the same L2 network; CT meters can be added manually by IP even across routed subnets.
 
 <!-- ha-marketplace:exclude-start -->
@@ -15,7 +18,7 @@ Monitor [Elecway](https://www.elecway.com) devices over your local network. The 
 
 1. In Home Assistant, go to **Settings → Marketplace**. On your first visit, review and accept the notice.
 2. Open **Browse**, search for **Elecway**, and select the result labeled **Integration**.
-3. On the Elecway page, select **Install**. Confirm the dialog shows version **1.0.4 or later**, then select **Install** again.
+3. On the Elecway page, select **Install**. Confirm the dialog shows version **1.0.5 or later**, then select **Install** again.
 4. Restart Home Assistant after installation, then refresh your browser once it is back online.
 <!-- ha-marketplace:exclude-end -->
 
@@ -24,6 +27,7 @@ Monitor [Elecway](https://www.elecway.com) devices over your local network. The 
 After installation, go to **Settings → Devices & services → Add integration** and select **Elecway**.
 
 - **Energy storage**: select your discovered device by serial number and address, then confirm. Home Assistant waits for a valid device report before completing setup.
+- **Microinverter** — Confirm the discovered `EwayMI-*` device or select **Elecway microinverter (manual IP)** and enter its IPv4 address and HTTP port (default 80). Check the model, serial number and channel count before confirming.
 - **Plug (scan network)**: select **Elecway plug (scan network)**, enter an IPv4 subnet or a single IP, select a detected plug and confirm. The HTTP scan works without mDNS; it is limited to 1024 hosts. Device identity is handled automatically; no serial input is required.
 - **Plug**: select the discovered `EwayPlug-<serial>` device and confirm. Manual setup requires only the IP address; HTTP port defaults to 80. Plug relay control and measurements use GET `Switch.Set?id=0&on=true/false` and `Switch.GetStatus?id=0`, not aggregate placeholder telemetry.
 - **CT meter (automatic discovery)**: CT announcements such as `EwayCT-*._http._tcp.local.` or `EwayCT-*._etc._udp.local.` appear in the same device list as storage devices. Select the CT and confirm. Home Assistant also shows a discovery card when the service is announced. The device is verified using its HTTP model, MAC and metering interfaces. UDP service port 3333 is not used for HTTP; the HTTP port defaults to 80. This needs mDNS reachability, usually on the same LAN.
@@ -38,13 +42,17 @@ If you already use an internal Elecway build with the same domain, keep that dep
 
 1. Restart Home Assistant after installing or updating Elecway, then refresh your browser.
 2. Go to **Settings → Dashboards → Add dashboard → Community dashboards**.
-3. Select **Elecway Storage**, then choose **Create**.
+3. Select **Elecway Energy**, then choose **Create**.
 
-The integration loads the dashboard resource automatically. The dashboard creates a tab for each Elecway storage device and updates the layout when you refresh the page. The power chart uses data from History and Recorder.
+The integration loads the dashboard resource automatically. The dashboard creates a tab for each enabled Elecway device with visible entities and updates the layout when you refresh the page. The power chart uses data from History and Recorder.
 
 If you previously installed the standalone Elecway Storage Dashboard, uninstall that plugin and remove any remaining manual `elecway-dashboard.js` resource from **Settings → Dashboards → Resources** or your YAML resource configuration. Refresh the browser to load the bundled version. Existing dashboards using `strategy: {type: "custom:elecway"}` can stay in place.
 
 ## Sensors
+
+### Microinverter sensors
+
+Monitor grid voltage and frequency, plus power, DC voltage, DC current, temperature and energy for each channel. DC current is shown in amperes. If older firmware omits the reading by returning `null`, the value stays unknown. Only use whole-device energy totals when the firmware confirms that channels are metered separately. Avoid counting the same generation through both the inverter and a CT meter.
 
 ### Energy storage sensors
 

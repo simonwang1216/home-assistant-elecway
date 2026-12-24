@@ -1,0 +1,5 @@
+{
+  "api": 1, "type": "microinverter", "model": "VN2T10EU-C621201",
+  "mac": "020000000001", "sn": "000000001", "net_fw": "1.9", "mcu_fw": "2.1",
+  "channel_count": 2, "power_scope": "per_channel", "energy_scope": "per_channel"
+}

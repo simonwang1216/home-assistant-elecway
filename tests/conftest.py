@@ -112,3 +112,10 @@ def mock_ct_mdns_discovery():
 def mock_plug_mdns_discovery():
     with patch("custom_components.elecway.config_flow.async_discover_plugs", return_value={}) as mock:
         yield mock
+
+
+@pytest.fixture(autouse=True)
+def mock_mi_mdns_discovery():
+    """No real multicast traffic for the MI picker."""
+    with patch("custom_components.elecway.config_flow.async_discover_mi", return_value={}) as mock:
+        yield mock

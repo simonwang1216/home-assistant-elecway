@@ -1,0 +1,90 @@
+{
+  "config": {
+    "abort": {
+      "mi_invalid": "微逆数据无效，请检查固件版本、通道数和采样时间。",
+      "mi_address": "请输入有效的 IPv4 地址和 HTTP 端口。",
+      "mi_denied": "微逆拒绝访问，请确认固件已允许 Home Assistant 实际请求来源的 IPv4 地址。",
+      "mi_not_ready": "暂无有效采样，请等待微逆上线或升级完成后重试。",
+      "mi_identity": "微逆身份或通道数不一致，请核对 IP、序列号和设备。",
+      "already_configured": "此设备已添加。",
+      "cannot_connect": "无法连接设备。",
+      "not_supported": "不支持此设备或服务。",
+      "mi_rebound": "已更新微逆地址，原设备和历史记录已保留。"
+    },
+    "error": {
+      "mi_invalid": "微逆数据无效，请检查固件版本、通道数和采样时间。",
+      "mi_address": "请输入有效的 IPv4 地址和 HTTP 端口。",
+      "mi_denied": "微逆拒绝访问，请确认固件已允许 Home Assistant 实际请求来源的 IPv4 地址。",
+      "mi_not_ready": "暂无有效采样，请等待微逆上线或升级完成后重试。",
+      "mi_identity": "微逆身份或通道数不一致，请核对 IP、序列号和设备。",
+      "cannot_connect": "无法连接设备。"
+    },
+    "step": {
+      "user": {
+        "data": {
+          "device": "设备"
+        },
+        "description": "请选择已发现的储能、CT、智能插座或微逆，也可以手动添加。"
+      },
+      "mi": {
+        "title": "接入 Elecway 微逆",
+        "description": "仅用于隔离测试网的只读 HTTP 接入。地址变更后可输入新 IP 重新绑定同一台微逆。",
+        "data": {
+          "host": "IPv4 地址",
+          "port": "HTTP 端口"
+        }
+      },
+      "mi_confirm": {
+        "title": "Elecway 微逆",
+        "description": "确认以只读方式连接 {host} 的 {model} 微逆（序列号 {serial}，{channels} 路）？如已添加，将更新原设备地址。"
+      },
+      "plug_confirm": {
+        "title": "发现 Elecway 智能插座",
+        "description": "添加位于 {host} 的 Elecway 智能插座？"
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "mi_grid_v": {
+        "name": "电网电压"
+      },
+      "mi_grid_hz": {
+        "name": "电网频率"
+      },
+      "mi_power_w": {
+        "name": "整机输出功率"
+      },
+      "mi_energy_kwh": {
+        "name": "整机累计发电量"
+      },
+      "mi_ch_out_w": {
+        "name": "第 {channel} 路输出功率"
+      },
+      "mi_ch_dc_v": {
+        "name": "第 {channel} 路直流电压"
+      },
+      "mi_ch_dc_a": {
+        "name": "第 {channel} 路直流电流"
+      },
+      "mi_ch_temp_c": {
+        "name": "第 {channel} 路温度"
+      },
+      "mi_ch_energy_kwh": {
+        "name": "第 {channel} 路累计电量"
+      },
+      "mi_ch_day_kwh": {
+        "name": "第 {channel} 路设备日发电量"
+      },
+      "mi_ch_status_raw": {
+        "name": "第 {channel} 路状态码"
+      },
+      "mi_ch_error_raw": {
+        "name": "第 {channel} 路故障码"
+      },
+      "mi_ch_warning_raw": {
+        "name": "第 {channel} 路告警码"
+      }
+    }
+  }
+}

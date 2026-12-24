@@ -7,7 +7,7 @@ from aioelecway import ElecwayError, StorageClient
 import probatio
 import voluptuous as vol
 
-from homeassistant.config_entries import ConfigFlow, ConfigFlowResult
+from homeassistant.config_entries import SOURCE_IGNORE, ConfigFlow, ConfigFlowResult
 from homeassistant.const import CONF_DEVICE, CONF_HOST, CONF_MODEL, CONF_PORT
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.service_info.zeroconf import ZeroconfServiceInfo
@@ -18,6 +18,7 @@ from .const import (
     CONF_SERIAL,
     CONF_SERVICE_NAME,
     DEVICE_TYPE_PLUG,
+    MI_MANUAL_OPTION,
     PLUG_MANUAL_OPTION,
     PLUG_SCAN_OPTION,
     CONF_DEVICE_ID,
@@ -37,17 +38,22 @@ from .ct_api import ElecwayCtApiError, ElecwayCtClient, ElecwayCtConnectionError
 from .ct_identity import ct_product_serial, ct_title, migrate_legacy_placeholder_ct
 from .ct_discovery import async_discover_ct, async_discover_ct_mdns, ct_serial_number, is_ct_service, parse_scan_subnet
 from .discovery import async_discover, storage_serial_number
+from .mi_api import MiClient, MiError, MiInfo
+from .mi_discovery import async_discover_mi, mi_endpoint
 from .plug_api import ElecwayPlugClient, ElecwayPlugError, normalize_plug_mac
 from .plug_discovery import async_discover_plugs, async_scan_plugs, plug_serial_number
 
 
 class ElecwayConfigFlow(ConfigFlow, domain=DOMAIN):
-    """Configure one entry per storage serial number or CT meter MAC."""
+    """Configure one entry per Elecway device."""
 
     VERSION = 1
 
     def __init__(self) -> None:
         """Initialize discovery state."""
+        self._mi_devices: dict[str, tuple[str, int, str]] = {}
+        self._mi_address: dict[str, Any]
+        self._mi_info: MiInfo
         self._devices: dict[str, ZeroconfServiceInfo] = {}
         self._discovery: ZeroconfServiceInfo
         self._ct_devices: dict[str, dict[str, Any]] = {}
@@ -61,9 +67,13 @@ class ElecwayConfigFlow(ConfigFlow, domain=DOMAIN):
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Select a discovered storage device or add a CT meter manually."""
+        """Select a discovered device or choose a manual connection method."""
         if user_input is not None:
             selected = user_input[CONF_DEVICE]
+            if selected == MI_MANUAL_OPTION:
+                return await self.async_step_mi()
+            if selected in self._mi_devices:
+                return await self._discovered_mi(self._mi_devices[selected])
             if selected == PLUG_SCAN_OPTION:
                 return await self.async_step_plug_scan()
             if selected == PLUG_MANUAL_OPTION:
@@ -85,14 +95,15 @@ class ElecwayConfigFlow(ConfigFlow, domain=DOMAIN):
             async_discover(self.hass),
             async_discover_ct_mdns(self.hass),
             async_discover_plugs(self.hass),
+            async_discover_mi(self.hass),
             return_exceptions=True,
         )
-        for source_name, item in zip(("storage", "ct", "plug"), results, strict=True):
+        for source_name, item in zip(("storage", "ct", "plug", "mi"), results, strict=True):
             if isinstance(item, asyncio.CancelledError):
                 raise item
             if isinstance(item, BaseException):
                 LOGGER.warning("mDNS discovery failed for %s: %s", source_name, item)
-        storage_devices, ct_devices, plug_devices = (
+        storage_devices, ct_devices, plug_devices, mi_devices = (
             {} if isinstance(item, BaseException) else item for item in results
         )
         self._devices = {
@@ -139,6 +150,10 @@ class ElecwayConfigFlow(ConfigFlow, domain=DOMAIN):
                 self._plug_devices[key] = candidate
         options.update({key: f"Elecway Plug {data['serial']} ({data['host']})"
                         for key, data in self._plug_devices.items()})
+        self._mi_devices = {key: endpoint for key, endpoint in mi_devices.items() if key not in configured}
+        options.update({key: f"Elecway MI {mac} ({host})"
+                        for key, (host, _, mac) in self._mi_devices.items()})
+        options[MI_MANUAL_OPTION] = "Elecway microinverter (manual IP)"
         options[PLUG_SCAN_OPTION] = "Elecway plug (scan network)"
         options[PLUG_MANUAL_OPTION] = "Elecway plug (manual IP)"
         options[CT_SCAN_OPTION] = "Elecway CT meter (scan network)"
@@ -148,6 +163,90 @@ class ElecwayConfigFlow(ConfigFlow, domain=DOMAIN):
             data_schema=probatio.Schema(
                 {probatio.Required(CONF_DEVICE): probatio.In(options)}
             ),
+        )
+
+    async def async_step_mi(self, user_input=None) -> ConfigFlowResult:
+        """Manually add a device or rebind its verified identity to a new IP."""
+        errors = {}
+        if user_input is not None:
+            try:
+                return await self._prepare_mi(user_input[CONF_HOST].strip(), user_input[CONF_PORT])
+            except MiError as err:
+                errors["base"] = err.reason
+        return self.async_show_form(
+            step_id="mi",
+            data_schema=vol.Schema(
+                {
+                    vol.Required(CONF_HOST): str,
+                    vol.Required(CONF_PORT, default=80): vol.All(
+                        vol.Coerce(int), vol.Range(min=1, max=65535)
+                    ),
+                }
+            ),
+            errors=errors,
+        )
+
+    async def _discovered_mi(self, endpoint: tuple[str, int, str] | None) -> ConfigFlowResult:
+        if endpoint is None:
+            return self.async_abort(reason="not_supported")
+        try:
+            return await self._prepare_mi(*endpoint)
+        except MiError as err:
+            return self.async_abort(reason=err.reason)
+
+    async def _probe_mi(self, host: str, port: int, mac: str | None) -> MiInfo:
+        client = MiClient(async_get_clientsession(self.hass), host, port)
+        info = await client.info()
+        if mac is not None and info.mac != mac:
+            raise MiError("mi_identity")
+        await client.status(info)
+        return info
+
+    async def _prepare_mi(self, host: str, port: int, mac: str | None = None) -> ConfigFlowResult:
+        info = await self._probe_mi(host, port, mac)
+        existing = await self.async_set_unique_id(info.uid)
+        self._mi_address = {CONF_HOST: host, CONF_PORT: port}
+        if existing and existing.source != SOURCE_IGNORE:
+            if not info.matches(existing):
+                return self.async_abort(reason="mi_identity")
+            # DHCP renewals from mDNS can update the verified address directly.
+            if mac or self._mi_address.items() <= existing.data.items():
+                self._abort_if_unique_id_configured(updates=self._mi_address)
+        self._mi_info = info
+        self.context["title_placeholders"] = {"serial_number": info.sn}
+        return await self.async_step_mi_confirm()
+
+    async def async_step_mi_confirm(self, user_input=None) -> ConfigFlowResult:
+        info = self._mi_info
+        host, port = self._mi_address[CONF_HOST], self._mi_address[CONF_PORT]
+        if user_input is None:
+            return self.async_show_form(
+                step_id="mi_confirm",
+                description_placeholders={
+                    "host": f"{host}:{port}",
+                    "serial": info.sn,
+                    "model": info.model,
+                    "channels": str(info.count),
+                },
+            )
+        try:
+            current = await self._probe_mi(host, port, info.mac)
+        except MiError as err:
+            return self.async_abort(reason=err.reason)
+        existing = await self.async_set_unique_id(info.uid)
+        if current.identity != info.identity:
+            return self.async_abort(reason="mi_identity")
+        if existing and existing.source != SOURCE_IGNORE:
+            if not info.matches(existing):
+                return self.async_abort(reason="mi_identity")
+            self._abort_if_unique_id_configured(updates=self._mi_address, error="mi_rebound")
+        self._abort_if_unique_id_configured()
+        return self.async_create_entry(
+            title=f"Elecway MI {info.sn}",
+            data={
+                **info.identity,
+                **self._mi_address,
+            },
         )
 
     async def async_step_ct(
@@ -363,7 +462,9 @@ class ElecwayConfigFlow(ConfigFlow, domain=DOMAIN):
     async def async_step_zeroconf(
         self, discovery_info: ZeroconfServiceInfo
     ) -> ConfigFlowResult:
-        """Handle supported storage and CT announcements."""
+        """Route local announcements by service type and instance name."""
+        if discovery_info.name.lower().startswith("ewaymi-"):
+            return await self._discovered_mi(mi_endpoint(discovery_info))
         if discovery_info.type == "_http._tcp.local." and (serial := plug_serial_number(discovery_info.name)):
             if discovery_info.port is None:
                 return self.async_abort(reason="not_supported")

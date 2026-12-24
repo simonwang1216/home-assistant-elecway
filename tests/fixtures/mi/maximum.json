@@ -1,0 +1,59 @@
+{
+  "api": 1,
+  "mac": "020000000001",
+  "sn": "000000001",
+  "seq": 312,
+  "sample_age_ms": 230,
+  "grid_v": 230.1,
+  "grid_hz": 50.0,
+  "channels": [
+    {
+      "id": 1,
+      "out_w": 220.0,
+      "dc_v": 36.2,
+      "dc_a": 0.0,
+      "temp_c": -0.1,
+      "energy_wh": 60120,
+      "day_wh": 820,
+      "status_raw": 27,
+      "error_raw": 0,
+      "warning_raw": 0
+    },
+    {
+      "id": 2,
+      "out_w": 300.0,
+      "dc_v": 37.1,
+      "dc_a": 0.0,
+      "temp_c": -3276.8,
+      "energy_wh": 68300,
+      "day_wh": 910,
+      "status_raw": 27,
+      "error_raw": 0,
+      "warning_raw": 0
+    },
+    {
+      "id": 3,
+      "out_w": 0.0,
+      "dc_v": 0.0,
+      "dc_a": 12.34,
+      "temp_c": 0.0,
+      "energy_wh": 0,
+      "day_wh": 0,
+      "status_raw": 0,
+      "error_raw": 0,
+      "warning_raw": 0
+    },
+    {
+      "id": 4,
+      "out_w": 6553.5,
+      "dc_v": 0.0,
+      "dc_a": 0.0,
+      "temp_c": 0.0,
+      "energy_wh": 0,
+      "day_wh": 4294967295,
+      "status_raw": 0,
+      "error_raw": 255,
+      "warning_raw": 0
+    }
+  ]
+}

@@ -42,3 +42,6 @@ PLUG_PLACEHOLDER_MAC = "F008D1D8B8B8"
 PLUG_SCAN_OPTION = "__elecway_plug_scan__"
 
 CONF_IDENTITY_SOURCE = "identity_source"
+
+DEVICE_TYPE_MI = "microinverter"
+MI_MANUAL_OPTION = "__elecway_mi_manual__"
